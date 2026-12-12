@@ -1,0 +1,25 @@
+# Tells the website (joengn/Alt-Type) that a new AltSADATrial.zip was pushed, so its "Sync fonts" action
+# copies the new web fonts onto fonts.studioalt.work within about a minute (instead of waiting for its hourly run).
+# Needs the repository secret ALT_TYPE_TOKEN: a fine-grained token with access to joengn/Alt-Type only,
+# permission "Contents: Read and write". Without it this step is skipped and the hourly sync still runs.
+name: Notify website
+
+on:
+  push:
+    branches: [main]
+    paths: ["AltSADATrial.zip", "VERSION"]
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Alt-Type
+        env:
+          TOKEN: ${{ secrets.ALT_TYPE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "ALT_TYPE_TOKEN is not set; the site will pick this up on its hourly sync."; exit 0; fi
+          curl -fsS -X POST https://api.github.com/repos/joengn/Alt-Type/dispatches \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            -d '{"event_type":"font-released","client_payload":{"repo":"'"$GITHUB_REPOSITORY"'","sha":"'"$GITHUB_SHA"'"}}'
+          echo "Asked joengn/Alt-Type to sync fonts."
